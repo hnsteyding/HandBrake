@@ -7664,14 +7664,20 @@ static int pix_fmt_is_supported(hb_job_t *job, int pix_fmt)
         return 0;
     }
 
-    // Allow biplanar formats only if hardware decoder is enabled
     const int planes_count = av_pix_fmt_count_planes(pix_fmt);
 
     if (planes_count == 2)
     {
+        // Allow biplanar formats only if the hardware decoder is enabled
         if (job->hw_accel == NULL)
         {
             return 0;
+        }
+        // Allow all filters if the full hardware pipeline is enabled
+        // because we already checked if they are supported
+        if (job->hw_pix_fmt != AV_PIX_FMT_NONE)
+        {
+            return 1;
         }
     }
 
@@ -7686,6 +7692,7 @@ static int pix_fmt_is_supported(hb_job_t *job, int pix_fmt)
             case HB_FILTER_DECOMB:
             case HB_FILTER_YADIF:
             case HB_FILTER_BWDIF:
+            case HB_FILTER_DEBLOCK:
             case HB_FILTER_DENOISE:
             case HB_FILTER_BM3D:
             case HB_FILTER_NLMEANS:
@@ -7694,11 +7701,17 @@ static int pix_fmt_is_supported(hb_job_t *job, int pix_fmt)
             case HB_FILTER_LAPSHARP:
             case HB_FILTER_UNSHARP:
             case HB_FILTER_GRAYSCALE:
-               if (planes_count == 2 &&
-                   job->hw_pix_fmt != AV_PIX_FMT_VIDEOTOOLBOX)
-               {
-                   return 0;
-               }
+                if (planes_count == 2)
+                {
+                    return 0;
+                }
+                break;
+            case HB_FILTER_COMB_DETECT:
+                if (planes_count == 2 && pix_fmt != AV_PIX_FMT_NV12)
+                {
+                    return 0;
+                }
+                break;
         }
     }
 
